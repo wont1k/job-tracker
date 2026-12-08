@@ -1,0 +1,11 @@
+POST http://localhost:8080/applications
+Content-Type: application/json
+
+{
+  "company": "Ozon",
+  "position": "Middle",
+  "vacancy": "Go-разработчик в команду логистики",
+  "vacancy_url": "https://hh.ru/vacancy/1234",
+  "salary_min": 400000,
+  "salary_max": 450000
+}

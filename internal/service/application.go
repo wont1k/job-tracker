@@ -1,0 +1,92 @@
+package service
+
+import (
+	"fmt"
+	"github.com/wont1k/job-tracker/internal/models"
+	"strings"
+)
+
+type ApplicationRepository interface {
+	GetAll() ([]models.Application, error)
+	GetById(id int) (*models.Application, error)
+	Create(input models.CreateApplicationInput) (*models.Application, error)
+	Update(application models.Application) (*models.Application, error)
+	Delete(id int) error
+}
+
+type ApplicationService struct {
+	repo ApplicationRepository
+}
+
+func NewApplicationService(repo ApplicationRepository) *ApplicationService {
+	return &ApplicationService{repo: repo}
+}
+
+func (s *ApplicationService) GetAll() ([]models.Application, error) {
+	return s.repo.GetAll()
+}
+
+func (s *ApplicationService) GetById(id int) (*models.Application, error) {
+	return s.repo.GetById(id)
+}
+
+func (s *ApplicationService) Create(input models.CreateApplicationInput) (*models.Application, error) {
+	if strings.TrimSpace(input.Company) == "" {
+		return nil, fmt.Errorf("%w: company is required", models.ErrValidation)
+	}
+	if strings.TrimSpace(input.Position) == "" {
+		return nil, fmt.Errorf("%w: position is required", models.ErrValidation)
+	}
+	if strings.TrimSpace(input.Vacancy) == "" {
+		return nil, fmt.Errorf("%w: vacancy is required", models.ErrValidation)
+	}
+	if err := validateSalary(input.SalaryMin, input.SalaryMax); err != nil {
+		return nil, err
+	}
+
+	return s.repo.Create(input)
+}
+
+func (s *ApplicationService) Update(id int, input models.UpdateApplicationInput) (*models.Application, error) {
+	application, err := s.repo.GetById(id)
+	if err != nil {
+		return nil, err
+	}
+
+	if input.Position != nil {
+		if strings.TrimSpace(*input.Position) == "" {
+			return nil, fmt.Errorf("%w: position is required", models.ErrValidation)
+		}
+		application.Position = *input.Position
+	}
+	if input.SalaryMin != nil {
+		application.SalaryMin = input.SalaryMin
+	}
+	if input.SalaryMax != nil {
+		application.SalaryMax = input.SalaryMax
+	}
+	if err := validateSalary(application.SalaryMin, application.SalaryMax); err != nil {
+		return nil, err
+	}
+	if input.Status != nil {
+		if !input.Status.IsValid() {
+			return nil, fmt.Errorf("%w: application status is invalid", models.ErrValidation)
+		}
+		application.Status = *input.Status
+	}
+	return s.repo.Update(*application)
+}
+
+func (s *ApplicationService) Delete(id int) error {
+	return s.repo.Delete(id)
+}
+
+func validateSalary(salaryMin, salaryMax *int) error {
+	if (salaryMin != nil && *salaryMin < 0) || (salaryMax != nil && *salaryMax < 0) {
+		return fmt.Errorf("%w: salary cannot be negative", models.ErrValidation)
+	}
+	if salaryMin != nil && salaryMax != nil && *salaryMin > *salaryMax {
+		return fmt.Errorf("%w: salary_min cannot exceed salary_max", models.ErrValidation)
+	}
+	return nil
+}
