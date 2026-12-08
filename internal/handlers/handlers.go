@@ -3,11 +3,11 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
-	"github.com/wont1k/job-tracker/internal/models"
 	"log/slog"
 	"net/http"
 	"strconv"
-	"strings"
+
+	"github.com/wont1k/job-tracker/internal/models"
 )
 
 type ApplicationService interface {
@@ -44,9 +44,7 @@ func (h *Handlers) GetAllApplication(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) GetApplicationById(w http.ResponseWriter, r *http.Request) {
-	pathParts := strings.Split(strings.TrimPrefix(r.URL.Path, "/applications/"), "/")
-	idStr := pathParts[0]
-	id, err := strconv.Atoi(idStr)
+	id, err := strconv.Atoi(r.PathValue("id"))
 
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid Application ID")
@@ -78,9 +76,7 @@ func (h *Handlers) CreateApplication(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) UpdateApplication(w http.ResponseWriter, r *http.Request) {
-	pathParts := strings.Split(strings.TrimPrefix(r.URL.Path, "/applications/"), "/")
-	idStr := pathParts[0]
-	id, err := strconv.Atoi(idStr)
+	id, err := strconv.Atoi(r.PathValue("id"))
 
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid Application ID")
@@ -101,9 +97,7 @@ func (h *Handlers) UpdateApplication(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) DeleteApplication(w http.ResponseWriter, r *http.Request) {
-	pathParts := strings.Split(strings.TrimPrefix(r.URL.Path, "/applications/"), "/")
-	idStr := pathParts[0]
-	id, err := strconv.Atoi(idStr)
+	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid Application ID")
 		return

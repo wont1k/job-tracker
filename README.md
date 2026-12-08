@@ -59,7 +59,7 @@ go run ./cmd/api
 | Метод | Путь | Что делает |
 |---|---|---|
 | `GET` | `/applications` | Список откликов |
-| `POST` | `/applications/create` | Создать отклик |
+| `POST` | `/applications` | Создать отклик |
 | `GET` | `/applications/{id}` | Получить отклик |
 | `PUT` | `/applications/{id}` | Изменить отклик |
 | `DELETE` | `/applications/{id}` | Удалить отклик |
@@ -84,7 +84,7 @@ go run ./cmd/api
 Создать отклик:
 
 ```bash
-curl -X POST http://localhost:8080/applications/create \
+curl -X POST http://localhost:8080/applications \
   -H "Content-Type: application/json" \
   -d '{
     "company": "Ozon",

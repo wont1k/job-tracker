@@ -1,4 +1,4 @@
-POST http://localhost:8080/applications/create
+POST http://localhost:8080/applications
 Content-Type: application/json
 
 {
