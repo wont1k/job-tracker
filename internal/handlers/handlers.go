@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -21,7 +22,7 @@ type HandlersAuth struct {
 }
 
 type ApplicationService interface {
-	GetAll(userID int) ([]models.Application, error)
+	GetAll(userID int, status string) ([]models.Application, error)
 	GetById(id int, userID int) (*models.Application, error)
 	Create(input models.CreateApplicationInput, userID int) (*models.Application, error)
 	Update(id int, input models.UpdateApplicationInput, userID int) (*models.Application, error)
@@ -41,7 +42,7 @@ func NewHandlersAuth(service AuthService) *HandlersAuth {
 
 func (h *HandlersAuth) Login(w http.ResponseWriter, r *http.Request) {
 	var input models.LoginUsersInput
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+	if err := decodeJSON(r.Body, &input); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid payload")
 		return
 	}
@@ -56,7 +57,7 @@ func (h *HandlersAuth) Login(w http.ResponseWriter, r *http.Request) {
 
 func (h *HandlersAuth) Register(w http.ResponseWriter, r *http.Request) {
 	var input models.CreateUsersInput
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+	if err := decodeJSON(r.Body, &input); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request payload")
 		return
 	}
@@ -79,11 +80,12 @@ func respondWithError(w http.ResponseWriter, statusCode int, message string) {
 }
 
 func (h *Handlers) GetAllApplication(w http.ResponseWriter, r *http.Request) {
+	status := r.URL.Query().Get("status")
 	userID, ok := userIDFromRequest(w, r)
 	if !ok {
 		return
 	}
-	applications, err := h.service.GetAll(userID)
+	applications, err := h.service.GetAll(userID, status)
 	if err != nil {
 		handleError(w, err)
 		return
@@ -114,7 +116,7 @@ func (h *Handlers) GetApplicationById(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) CreateApplication(w http.ResponseWriter, r *http.Request) {
 	var input models.CreateApplicationInput
 
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+	if err := decodeJSON(r.Body, &input); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request payload")
 		return
 	}
@@ -138,7 +140,7 @@ func (h *Handlers) UpdateApplication(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input models.UpdateApplicationInput
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+	if err := decodeJSON(r.Body, &input); err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid request payload")
 		return
 	}
@@ -193,4 +195,26 @@ func userIDFromRequest(w http.ResponseWriter, r *http.Request) (int, bool) {
 		respondWithError(w, http.StatusUnauthorized, "unauthorized")
 	}
 	return userID, ok
+}
+
+func decodeJSON(body io.Reader, input any) error {
+	decoder := json.NewDecoder(body)
+	if err := decoder.Decode(input); err != nil {
+		return err
+	}
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		return errors.New("request body must contain a single JSON value")
+	}
+	return nil
+}
+
+func NotFound(w http.ResponseWriter, r *http.Request) {
+	respondWithError(w, http.StatusNotFound, "not found")
+}
+
+func MethodNotAllowed(allow string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Allow", allow)
+		respondWithError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
 }

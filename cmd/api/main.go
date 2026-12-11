@@ -59,6 +59,11 @@ func run() error {
 	mux.Handle("GET /applications/{id}", auth(http.HandlerFunc(handler.GetApplicationById)))
 	mux.Handle("PUT /applications/{id}", auth(http.HandlerFunc(handler.UpdateApplication)))
 	mux.Handle("DELETE /applications/{id}", auth(http.HandlerFunc(handler.DeleteApplication)))
+	mux.HandleFunc("/auth/register", handlers.MethodNotAllowed("POST"))
+	mux.HandleFunc("/auth/login", handlers.MethodNotAllowed("POST"))
+	mux.HandleFunc("/applications", handlers.MethodNotAllowed("GET, HEAD, POST"))
+	mux.HandleFunc("/applications/{id}", handlers.MethodNotAllowed("GET, HEAD, PUT, DELETE"))
+	mux.HandleFunc("/", handlers.NotFound)
 
 	server := &http.Server{
 		Addr:         ":" + cfg.ServerPort,
