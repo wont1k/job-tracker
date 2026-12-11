@@ -2,13 +2,13 @@ package service
 
 import (
 	"fmt"
-	"strings"
+	"math"
 
 	"github.com/wont1k/job-tracker/internal/models"
 )
 
 type ApplicationRepository interface {
-	GetAll(userID int) ([]models.Application, error)
+	GetAll(userID int, status string) ([]models.Application, error)
 	GetById(id int, userID int) (*models.Application, error)
 	Create(input models.CreateApplicationInput, userID int) (*models.Application, error)
 	Update(application models.Application, userID int, expectedStatus models.Status) (*models.Application, error)
@@ -23,8 +23,11 @@ func NewApplicationService(repo ApplicationRepository) *ApplicationService {
 	return &ApplicationService{repo: repo}
 }
 
-func (s *ApplicationService) GetAll(userID int) ([]models.Application, error) {
-	return s.repo.GetAll(userID)
+func (s *ApplicationService) GetAll(userID int, status string) ([]models.Application, error) {
+	if status != "" && !models.Status(status).IsValid() {
+		return nil, models.ErrValidation
+	}
+	return s.repo.GetAll(userID, status)
 }
 
 func (s *ApplicationService) GetById(id int, userID int) (*models.Application, error) {
@@ -32,14 +35,12 @@ func (s *ApplicationService) GetById(id int, userID int) (*models.Application, e
 }
 
 func (s *ApplicationService) Create(input models.CreateApplicationInput, userID int) (*models.Application, error) {
-	if strings.TrimSpace(input.Company) == "" {
-		return nil, fmt.Errorf("%w: company is required", models.ErrValidation)
-	}
-	if strings.TrimSpace(input.Position) == "" {
-		return nil, fmt.Errorf("%w: position is required", models.ErrValidation)
-	}
-	if strings.TrimSpace(input.Vacancy) == "" {
-		return nil, fmt.Errorf("%w: vacancy is required", models.ErrValidation)
+	for _, field := range []struct{ name, value string }{
+		{"company", input.Company}, {"position", input.Position}, {"vacancy", input.Vacancy},
+	} {
+		if err := validateRequiredText(field.name, field.value, 255); err != nil {
+			return nil, err
+		}
 	}
 	if err := validateSalary(input.SalaryMin, input.SalaryMax); err != nil {
 		return nil, err
@@ -56,8 +57,8 @@ func (s *ApplicationService) Update(id int, input models.UpdateApplicationInput,
 	expectedStatus := application.Status
 
 	if input.Position != nil {
-		if strings.TrimSpace(*input.Position) == "" {
-			return nil, fmt.Errorf("%w: position is required", models.ErrValidation)
+		if err := validateRequiredText("position", *input.Position, 255); err != nil {
+			return nil, err
 		}
 		application.Position = *input.Position
 	}
@@ -89,6 +90,9 @@ func (s *ApplicationService) Delete(id int, userID int) error {
 }
 
 func validateSalary(salaryMin, salaryMax *int) error {
+	if (salaryMin != nil && *salaryMin > math.MaxInt32) || (salaryMax != nil && *salaryMax > math.MaxInt32) {
+		return fmt.Errorf("%w: salary cannot exceed %d", models.ErrValidation, math.MaxInt32)
+	}
 	if (salaryMin != nil && *salaryMin < 0) || (salaryMax != nil && *salaryMax < 0) {
 		return fmt.Errorf("%w: salary cannot be negative", models.ErrValidation)
 	}

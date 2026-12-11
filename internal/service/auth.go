@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"fmt"
+	"net/mail"
 	"strconv"
 	"strings"
 	"time"
@@ -27,11 +28,15 @@ func NewAuthService(repo UserRepository, jwtSecret string) *AuthService {
 }
 
 func (s *AuthService) Register(input models.CreateUsersInput) (*models.Users, error) {
-	if strings.TrimSpace(input.Name) == "" {
-		return nil, fmt.Errorf("%w: name is required", models.ErrValidation)
+	if err := validateRequiredText("name", input.Name, 25); err != nil {
+		return nil, err
 	}
-	if strings.TrimSpace(input.Email) == "" {
-		return nil, fmt.Errorf("%w: email is required", models.ErrValidation)
+	if err := validateRequiredText("email", input.Email, 255); err != nil {
+		return nil, err
+	}
+	address, err := mail.ParseAddress(input.Email)
+	if err != nil || address.Address != input.Email {
+		return nil, fmt.Errorf("%w: email is invalid", models.ErrValidation)
 	}
 	if strings.TrimSpace(input.Password) == "" || (len(input.Password) < 8 || len(input.Password) > 72) {
 		return nil, fmt.Errorf("%w: password is required", models.ErrValidation)
