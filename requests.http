@@ -1,5 +1,28 @@
+### Регистрация
+POST http://localhost:8080/auth/register
+Content-Type: application/json
+
+{
+  "name": "Gleb",
+  "email": "gleb@example.com",
+  "password": "password123"
+}
+
+### Вход: токен сохранится в {{token}} для запросов ниже
+POST http://localhost:8080/auth/login
+Content-Type: application/json
+
+{
+  "email": "gleb@example.com",
+  "password": "password123"
+}
+
+> {% client.global.set("token", response.body.token); %}
+
+### Создать отклик
 POST http://localhost:8080/applications
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
   "company": "Ozon",
@@ -9,3 +32,24 @@ Content-Type: application/json
   "salary_min": 400000,
   "salary_max": 450000
 }
+
+### Список откликов
+GET http://localhost:8080/applications
+Authorization: Bearer {{token}}
+
+### Получить отклик
+GET http://localhost:8080/applications/1
+Authorization: Bearer {{token}}
+
+### Изменить отклик
+PUT http://localhost:8080/applications/1
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "status": "technical"
+}
+
+### Удалить отклик
+DELETE http://localhost:8080/applications/1
+Authorization: Bearer {{token}}
