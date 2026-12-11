@@ -60,6 +60,11 @@ func run() error {
 	mux.Handle("PUT /applications/{id}", auth(http.HandlerFunc(handler.UpdateApplication)))
 	mux.Handle("DELETE /applications/{id}", auth(http.HandlerFunc(handler.DeleteApplication)))
 
+	stageStore := repository.NewStageStore(db)
+	stageService := service.NewStageService(stageStore)
+	stageHandler := handlers.NewHandlersStage(stageService)
+
+	mux.Handle("POST /applications/{id}/stages", auth(http.HandlerFunc(stageHandler.CreateAndUpdateStage)))
 	server := &http.Server{
 		Addr:         ":" + cfg.ServerPort,
 		Handler:      middleware.Logging(middleware.Recover(mux)),

@@ -31,12 +31,22 @@ type Handlers struct {
 	service ApplicationService
 }
 
+type StageService interface {
+	CreateAndUpdateStage(input models.CreateStageInput, applicationId int, userID int) (*models.Stage, error)
+}
+type HandlersStage struct {
+	service StageService
+}
+
 func NewHandlers(service ApplicationService) *Handlers {
 	return &Handlers{service: service}
 }
 
 func NewHandlersAuth(service AuthService) *HandlersAuth {
 	return &HandlersAuth{service: service}
+}
+func NewHandlersStage(service StageService) *HandlersStage {
+	return &HandlersStage{service: service}
 }
 
 func (h *HandlersAuth) Login(w http.ResponseWriter, r *http.Request) {
@@ -193,4 +203,32 @@ func userIDFromRequest(w http.ResponseWriter, r *http.Request) (int, bool) {
 		respondWithError(w, http.StatusUnauthorized, "unauthorized")
 	}
 	return userID, ok
+}
+
+func (h *HandlersStage) CreateAndUpdateStage(w http.ResponseWriter, r *http.Request) {
+	var input models.CreateStageInput
+
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request payload")
+		return
+	}
+
+	id, err := strconv.Atoi(r.PathValue("id"))
+
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid Application ID")
+		return
+	}
+	userID, ok := userIDFromRequest(w, r)
+	if !ok {
+		return
+	}
+
+	stage, err := h.service.CreateAndUpdateStage(input, id, userID)
+	if err != nil {
+		handleError(w, err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusCreated, stage)
 }
