@@ -17,10 +17,18 @@ func NewApplicationStore(db *sqlx.DB) *ApplicationStore {
 	return &ApplicationStore{db: db}
 }
 
-func (s *ApplicationStore) GetAll(userID int) ([]models.Application, error) {
+func (s *ApplicationStore) GetAll(userID int, status string) ([]models.Application, error) {
 	applications := []models.Application{}
-	query := `SELECT * FROM applications WHERE user_id = $1 ORDER BY id DESC`
-	err := s.db.Select(&applications, query, userID)
+	query := `SELECT * FROM applications WHERE user_id = $1`
+	args := []any{userID}
+
+	if status != "" {
+		query += ` AND status = $2`
+		args = append(args, status)
+	}
+	query += ` ORDER BY id DESC`
+
+	err := s.db.Select(&applications, query, args...)
 	if err != nil {
 		return nil, err
 	}
