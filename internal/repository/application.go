@@ -63,14 +63,17 @@ func (s *ApplicationStore) Create(input models.CreateApplicationInput, userID in
 	return &application, nil
 }
 
-func (s *ApplicationStore) Update(application models.Application, userID int) (*models.Application, error) {
+func (s *ApplicationStore) Update(application models.Application, userID int, expectedStatus models.Status) (*models.Application, error) {
 	var updated models.Application
 
-	query := `UPDATE applications SET position = $1, salary_min = $2, salary_max = $3, status = $4, updated_at = NOW() WHERE id = $5 AND user_id = $6 RETURNING *`
+	query := `UPDATE applications SET position = $1, salary_min = $2, salary_max = $3, status = $4, updated_at = NOW() WHERE id = $5 AND user_id = $6 AND status = $7 RETURNING *`
 
-	err := s.db.QueryRowx(query, application.Position, application.SalaryMin, application.SalaryMax, application.Status, application.ID, userID).StructScan(&updated)
+	err := s.db.QueryRowx(query, application.Position, application.SalaryMin, application.SalaryMax, application.Status, application.ID, userID, expectedStatus).StructScan(&updated)
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("%d: %w", application.ID, models.ErrNotFound)
+		if _, lookupErr := s.GetById(application.ID, userID); lookupErr != nil {
+			return nil, lookupErr
+		}
+		return nil, fmt.Errorf("%w: application status changed, retry the request", models.ErrValidation)
 	}
 	if err != nil {
 		return nil, err

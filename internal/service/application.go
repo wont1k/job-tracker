@@ -11,7 +11,7 @@ type ApplicationRepository interface {
 	GetAll(userID int, status string) ([]models.Application, error)
 	GetById(id int, userID int) (*models.Application, error)
 	Create(input models.CreateApplicationInput, userID int) (*models.Application, error)
-	Update(application models.Application, userID int) (*models.Application, error)
+	Update(application models.Application, userID int, expectedStatus models.Status) (*models.Application, error)
 	Delete(id int, userID int) error
 }
 
@@ -54,6 +54,7 @@ func (s *ApplicationService) Update(id int, input models.UpdateApplicationInput,
 	if err != nil {
 		return nil, err
 	}
+	expectedStatus := application.Status
 
 	if input.Position != nil {
 		if err := validateRequiredText("position", *input.Position, 255); err != nil {
@@ -74,9 +75,14 @@ func (s *ApplicationService) Update(id int, input models.UpdateApplicationInput,
 		if !input.Status.IsValid() {
 			return nil, fmt.Errorf("%w: application status is invalid", models.ErrValidation)
 		}
+		if *input.Status != application.Status {
+			if err := validateStatusTransition(application.Status, *input.Status); err != nil {
+				return nil, err
+			}
+		}
 		application.Status = *input.Status
 	}
-	return s.repo.Update(*application, userID)
+	return s.repo.Update(*application, userID, expectedStatus)
 }
 
 func (s *ApplicationService) Delete(id int, userID int) error {
