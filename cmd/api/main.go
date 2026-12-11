@@ -45,11 +45,20 @@ func run() error {
 	handler := handlers.NewHandlers(applicationService)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /applications", handler.GetAllApplication)
-	mux.HandleFunc("POST /applications", handler.CreateApplication)
-	mux.HandleFunc("GET /applications/{id}", handler.GetApplicationById)
-	mux.HandleFunc("PUT /applications/{id}", handler.UpdateApplication)
-	mux.HandleFunc("DELETE /applications/{id}", handler.DeleteApplication)
+
+	userStore := repository.NewUsersStore(db)
+	authService := service.NewAuthService(userStore, cfg.JWTSecret)
+	authHandler := handlers.NewHandlersAuth(authService)
+
+	mux.HandleFunc("POST /auth/register", authHandler.Register)
+	mux.HandleFunc("POST /auth/login", authHandler.Login)
+
+	auth := middleware.Auth(authService)
+	mux.Handle("GET /applications", auth(http.HandlerFunc(handler.GetAllApplication)))
+	mux.Handle("POST /applications", auth(http.HandlerFunc(handler.CreateApplication)))
+	mux.Handle("GET /applications/{id}", auth(http.HandlerFunc(handler.GetApplicationById)))
+	mux.Handle("PUT /applications/{id}", auth(http.HandlerFunc(handler.UpdateApplication)))
+	mux.Handle("DELETE /applications/{id}", auth(http.HandlerFunc(handler.DeleteApplication)))
 
 	server := &http.Server{
 		Addr:         ":" + cfg.ServerPort,

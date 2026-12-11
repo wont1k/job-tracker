@@ -2,16 +2,17 @@ package service
 
 import (
 	"fmt"
-	"github.com/wont1k/job-tracker/internal/models"
 	"strings"
+
+	"github.com/wont1k/job-tracker/internal/models"
 )
 
 type ApplicationRepository interface {
-	GetAll() ([]models.Application, error)
-	GetById(id int) (*models.Application, error)
-	Create(input models.CreateApplicationInput) (*models.Application, error)
-	Update(application models.Application) (*models.Application, error)
-	Delete(id int) error
+	GetAll(userID int) ([]models.Application, error)
+	GetById(id int, userID int) (*models.Application, error)
+	Create(input models.CreateApplicationInput, userID int) (*models.Application, error)
+	Update(application models.Application, userID int) (*models.Application, error)
+	Delete(id int, userID int) error
 }
 
 type ApplicationService struct {
@@ -22,15 +23,15 @@ func NewApplicationService(repo ApplicationRepository) *ApplicationService {
 	return &ApplicationService{repo: repo}
 }
 
-func (s *ApplicationService) GetAll() ([]models.Application, error) {
-	return s.repo.GetAll()
+func (s *ApplicationService) GetAll(userID int) ([]models.Application, error) {
+	return s.repo.GetAll(userID)
 }
 
-func (s *ApplicationService) GetById(id int) (*models.Application, error) {
-	return s.repo.GetById(id)
+func (s *ApplicationService) GetById(id int, userID int) (*models.Application, error) {
+	return s.repo.GetById(id, userID)
 }
 
-func (s *ApplicationService) Create(input models.CreateApplicationInput) (*models.Application, error) {
+func (s *ApplicationService) Create(input models.CreateApplicationInput, userID int) (*models.Application, error) {
 	if strings.TrimSpace(input.Company) == "" {
 		return nil, fmt.Errorf("%w: company is required", models.ErrValidation)
 	}
@@ -44,11 +45,11 @@ func (s *ApplicationService) Create(input models.CreateApplicationInput) (*model
 		return nil, err
 	}
 
-	return s.repo.Create(input)
+	return s.repo.Create(input, userID)
 }
 
-func (s *ApplicationService) Update(id int, input models.UpdateApplicationInput) (*models.Application, error) {
-	application, err := s.repo.GetById(id)
+func (s *ApplicationService) Update(id int, input models.UpdateApplicationInput, userID int) (*models.Application, error) {
+	application, err := s.repo.GetById(id, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -74,11 +75,11 @@ func (s *ApplicationService) Update(id int, input models.UpdateApplicationInput)
 		}
 		application.Status = *input.Status
 	}
-	return s.repo.Update(*application)
+	return s.repo.Update(*application, userID)
 }
 
-func (s *ApplicationService) Delete(id int) error {
-	return s.repo.Delete(id)
+func (s *ApplicationService) Delete(id int, userID int) error {
+	return s.repo.Delete(id, userID)
 }
 
 func validateSalary(salaryMin, salaryMax *int) error {

@@ -22,6 +22,7 @@ type Application struct {
 	SalaryMin  *int      `json:"salary_min" db:"salary_min"`
 	SalaryMax  *int      `json:"salary_max" db:"salary_max"`
 	Status     Status    `json:"status" db:"status"`
+	UserID     int       `json:"user_id" db:"user_id"`
 	CreatedAt  time.Time `json:"created_at" db:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at" db:"updated_at"`
 }

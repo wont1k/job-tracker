@@ -1,12 +1,13 @@
 # Трекер откликов
 
-REST API, в котором разработчик ведёт поиск работы: на какие вакансии откликнулся, какая там зарплатная вилка и на каком этапе каждый отклик.
+REST API, в котором разработчик ведёт поиск работы: на какие вакансии откликнулся, какая там зарплатная вилка и на каком этапе каждый отклик. У каждого пользователя свои отклики, чужие ему недоступны.
 
 ## Технологии
 
 - Go 1.26, стандартный `net/http`
 - PostgreSQL 15 в Docker Compose
 - `sqlx` для запросов, `goose` для миграций
+- `bcrypt` для паролей, JWT для входа
 - `log/slog` для логов
 
 ## Как запустить
@@ -19,7 +20,7 @@ go install github.com/pressly/goose/v3/cmd/goose@latest
 
 Все команды выполняются из корня проекта.
 
-**1. Создать файл с настройками.** Значения из примера подходят для локального запуска.
+**1. Создать файл с настройками.** Значения из примера подходят для локального запуска. Для настоящего сервера замени пароли и `JWT_SECRET` на длинные случайные строки.
 
 ```bash
 cp .env.example .env
@@ -50,19 +51,40 @@ go run ./cmd/api
 | Переменная | Для чего |
 |---|---|
 | `DATABASE_URL` | Адрес базы, обязательная |
+| `JWT_SECRET` | Ключ для подписи токенов, обязательная |
 | `SERVER_PORT` | Порт сервера, по умолчанию `8080` |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | База, пользователь и пароль для контейнера Postgres |
 | `GOOSE_DRIVER`, `GOOSE_DBSTRING`, `GOOSE_MIGRATION_DIR` | Настройки goose |
 
+## Авторизация
+
+Чтобы работать с откликами, нужно зарегистрироваться и войти. При входе сервер выдаёт токен, его передают в каждом запросе к `/applications`:
+
+```
+Authorization: Bearer <токен>
+```
+
+Токен действует 24 часа. Пароли хранятся в базе только в виде bcrypt-хеша.
+
 ## API
 
-| Метод | Путь | Что делает |
+| Метод | Путь | Что делает | Нужен токен |
+|---|---|---|---|
+| `POST` | `/auth/register` | Зарегистрироваться | нет |
+| `POST` | `/auth/login` | Войти и получить токен | нет |
+| `GET` | `/applications` | Список своих откликов | да |
+| `POST` | `/applications` | Создать отклик | да |
+| `GET` | `/applications/{id}` | Получить отклик | да |
+| `PUT` | `/applications/{id}` | Изменить отклик | да |
+| `DELETE` | `/applications/{id}` | Удалить отклик | да |
+
+### Поля пользователя
+
+| Поле | Описание | Требования |
 |---|---|---|
-| `GET` | `/applications` | Список откликов |
-| `POST` | `/applications` | Создать отклик |
-| `GET` | `/applications/{id}` | Получить отклик |
-| `PUT` | `/applications/{id}` | Изменить отклик |
-| `DELETE` | `/applications/{id}` | Удалить отклик |
+| `name` | Имя | обязательно |
+| `email` | Email | обязательно, не должен быть занят |
+| `password` | Пароль | от 8 до 72 символов |
 
 ### Поля отклика
 
@@ -79,13 +101,54 @@ go run ./cmd/api
 
 ### Примеры запросов
 
-Примеры для bash, на Windows подойдёт Git Bash.
+Примеры для bash, на Windows подойдёт Git Bash. В GoLand те же запросы можно выполнить из `requests.http`: токен там сохраняется сам.
+
+Зарегистрироваться:
+
+```bash
+curl -X POST http://localhost:8080/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Gleb", "email": "gleb@example.com", "password": "password123"}'
+```
+
+Ответ `201 Created`:
+
+```json
+{
+  "id": 1,
+  "name": "Gleb",
+  "email": "gleb@example.com",
+  "created_at": "2026-12-11T17:30:36.561917Z",
+  "updated_at": "2026-12-11T17:30:36.561917Z"
+}
+```
+
+Войти:
+
+```bash
+curl -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "gleb@example.com", "password": "password123"}'
+```
+
+Ответ `200 OK`:
+
+```json
+{"token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."}
+```
+
+Сохрани токен в переменную, остальные примеры её используют:
+
+```bash
+TOKEN="вставь_сюда_токен"
+```
 
 Создать отклик:
 
 ```bash
 curl -X POST http://localhost:8080/applications \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{
     "company": "Ozon",
     "position": "Middle",
@@ -108,21 +171,24 @@ curl -X POST http://localhost:8080/applications \
   "salary_min": 400000,
   "salary_max": 450000,
   "status": "applied",
-  "created_at": "2026-12-08T15:03:23.328521Z",
-  "updated_at": "2026-12-08T15:03:23.328521Z"
+  "user_id": 1,
+  "created_at": "2026-12-11T17:30:36.685845Z",
+  "updated_at": "2026-12-11T17:30:36.685845Z"
 }
 ```
 
 Получить список:
 
 ```bash
-curl http://localhost:8080/applications
+curl http://localhost:8080/applications \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 Получить один отклик:
 
 ```bash
-curl http://localhost:8080/applications/1
+curl http://localhost:8080/applications/1 \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 Изменить отклик. Достаточно передать только те поля, которые меняются:
@@ -130,13 +196,15 @@ curl http://localhost:8080/applications/1
 ```bash
 curl -X PUT http://localhost:8080/applications/1 \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"status": "technical"}'
 ```
 
 Удалить отклик:
 
 ```bash
-curl -X DELETE http://localhost:8080/applications/1
+curl -X DELETE http://localhost:8080/applications/1 \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 ### Ошибки
@@ -148,7 +216,9 @@ curl -X DELETE http://localhost:8080/applications/1
 | Код | Когда |
 |---|---|
 | `400` | Некорректный JSON или id |
-| `404` | Отклик не найден |
+| `401` | Нет токена, токен недействителен или истёк, неверный email или пароль при входе |
+| `404` | Отклик не найден или принадлежит другому пользователю |
+| `409` | Email уже занят |
 | `422` | Данные не прошли проверку |
 | `500` | Внутренняя ошибка, подробности в логах сервера |
 
@@ -159,9 +229,9 @@ cmd/api/               точка входа: запуск и остановка
 internal/config/       настройки из переменных окружения
 internal/database/     подключение к PostgreSQL
 internal/handlers/     HTTP: разбор запросов и коды ответов
-internal/service/      бизнес-правила и валидация
+internal/service/      бизнес-правила, валидация, пароли и токены
 internal/repository/   SQL-запросы
-internal/middleware/   логи запросов и recover
+internal/middleware/   логи запросов, recover и проверка токена
 internal/models/       модели данных и ошибки
 migrations/            миграции базы
 ```

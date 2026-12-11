@@ -11,6 +11,7 @@ import (
 type Config struct {
 	DatabaseURL string
 	ServerPort  string
+	JWTSecret   string
 }
 
 func Load() (Config, error) {
@@ -21,10 +22,14 @@ func Load() (Config, error) {
 	cfg := Config{
 		DatabaseURL: os.Getenv("DATABASE_URL"),
 		ServerPort:  os.Getenv("SERVER_PORT"),
+		JWTSecret:   os.Getenv("JWT_SECRET"),
 	}
 
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is not set")
+	}
+	if cfg.JWTSecret == "" {
+		return Config{}, errors.New("JWT_SECRET is not set")
 	}
 	if cfg.ServerPort == "" {
 		cfg.ServerPort = "8080"
